@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" fill="none">
+  <rect width="48" height="48" rx="14" fill="#F0B85A"/>
+  <path d="M13 29.5 24 16l11 13.5" stroke="#12343B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 28v8h12v-8M24 31v5" stroke="#12343B" stroke-width="3" stroke-linecap="round"/>
+  <text x="58" y="30" fill="#12343B" font-family="Arial,sans-serif" font-size="20" font-weight="700">أهل الصنعة</text>
+</svg>
