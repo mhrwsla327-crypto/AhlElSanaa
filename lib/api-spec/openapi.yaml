@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: platform
+    description: أهل الصنعة platform operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [platform]
+      summary: Get dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /services:
+    get:
+      operationId: listServices
+      tags: [platform]
+      summary: List service categories
+      responses:
+        "200":
+          description: Service categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [platform]
+      summary: List service orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Service orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [platform]
+      summary: Create a service order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+  /orders/{id}/status:
+    patch:
+      operationId: updateOrderStatus
+      tags: [platform]
+      summary: Update an order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusInput"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Service:
+      type: object
+      required: [id, name, icon, description, priceFrom, active]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        icon: { type: string }
+        description: { type: string }
+        priceFrom: { type: number }
+        active: { type: boolean }
+        accent: { type: string }
+    Order:
+      type: object
+      required: [id, serviceName, clientName, address, description, status, createdAt, totalPrice]
+      properties:
+        id: { type: string }
+        serviceName: { type: string }
+        clientName: { type: string }
+        tradesmanName: { type: ["string", "null"] }
+        address: { type: string }
+        description: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+        visitTime: { type: string }
+        totalPrice: { type: number }
+        distance: { type: ["string", "null"] }
+    OrderInput:
+      type: object
+      required: [serviceName, description, address, visitTime]
+      properties:
+        serviceName: { type: string, minLength: 1 }
+        description: { type: string, minLength: 1 }
+        address: { type: string, minLength: 1 }
+        visitTime: { type: string, minLength: 1 }
+        clientName: { type: string }
+    OrderStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    Dashboard:
+      type: object
+      required: [totalOrders, activeOrders, completedOrders, totalRevenue, pendingApprovals, recentOrders]
+      properties:
+        totalOrders: { type: number }
+        activeOrders: { type: number }
+        completedOrders: { type: number }
+        totalRevenue: { type: number }
+        pendingApprovals: { type: number }
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+
