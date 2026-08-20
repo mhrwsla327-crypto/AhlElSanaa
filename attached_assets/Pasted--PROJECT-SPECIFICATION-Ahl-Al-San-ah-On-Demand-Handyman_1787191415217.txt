@@ -1,0 +1,145 @@
+### PROJECT SPECIFICATION: "أهل الصنعة" (Ahl Al-San'ah) - On-Demand Handyman Services Platform
+
+Build a robust, multi-tenant-like, role-based full-stack web application tailored for localized handyman and maintenance services. The entire UI/UX must strictly support Arabic (RTL) natively with Cairo font.
+
+---
+
+### 1. AUTHENTICATION & STRICT ROLE-BASED ACCESS CONTROL (RBAC)
+
+Implement a secure Authentication System (JWT/Session or Firebase Auth) with distinct registration flows, onboarding steps, and strictly isolated route guards:
+
+* **Role 1: CLIENT (`role: 'client'`)**
+  - Self-registration with Name, Phone Number, City/Area, and Password.
+  - Access restricted to Client Portal and Public Service Catalog.
+  - Cannot view other clients' orders or access tradesman job feeds.
+
+* **Role 2: TRADESMAN / HANDYMAN (`role: 'tradesman'`)**
+  - Multi-step Registration: Personal Info + Trade Category selection + National ID upload + Profile picture.
+  - Initial state: `verification_status: 'pending'`.
+  - Restricted state: Must be locked out of the Job Feed until `is_approved === true` by Admin.
+  - Once approved: Access to Tradesman Portal, Job Feed, Live Work Switch, and Financial Wallet.
+
+* **Role 3: SUPER ADMIN (`role: 'admin'`)**
+  - Dedicated access to `/admin` dashboard.
+  - Hardcoded/Seed admin account with full CRUD permissions across users, jobs, categories, and financial logs.
+
+---
+
+### 2. DETAILED CORE MODULES & WORKFLOWS
+
+#### A. CLIENT APP WORKFLOW
+1. **Interactive Service Request:**
+   - Step 1: Select Category (سباكة، كهرباء، نجارة، تكييف، نقاشة، أجهزة منزلية).
+   - Step 2: Problem Details (Text description, voice note simulation, photo uploads).
+   - Step 3: Location (Manual address selection + coordinates placeholder).
+   - Step 4: Schedule (خدمة عاجلة / موعد محدد بالتاريخ والوقت).
+2. **Order Lifecycle & Tracking:**
+   - States: `PENDING_ACCEPTANCE` ➔ `ACCEPTED` ➔ `ON_THE_WAY` ➔ `WORK_IN_PROGRESS` ➔ `AWAITING_PAYMENT` ➔ `COMPLETED` ➔ `CANCELLED`.
+   - Real-time status stepper bar.
+3. **In-App Communication:** Direct chat interface and call action triggers with the assigned technician.
+4. **Billing & Rating:** Review itemized invoice (مصنعية + قطع غيار), confirm payment (Cash/Wallet), and submit a 5-star rating with written review.
+
+#### B. TRADESMAN WORKFLOW
+1. **Availability Toggle:** Instant switch (**متاح للعمل الآن / غير متاح**).
+2. **Job Radar (لوحة الطلبات المتاحة):**
+   - Real-time feed of nearby matching orders based on the technician's specialty.
+   - Cards showing: Job Summary, Neighborhood/Distance, Expected Time.
+   - Actions: Accept Job (Locks the request) or Decline.
+3. **Active Job Management Interface:**
+   - Step-by-step progress buttons: "في الطريق للعميل" ➔ "بدء المعاينة والعمل" ➔ "إنهاء العمل وإصدار الفاتورة".
+   - Invoice Creator: Input field for Labor Cost (`labor_fee`) + dynamic line items for Spare Parts (`spare_parts_cost`).
+4. **Technician Wallet (المحفظة والأرباح):**
+   - Daily/Weekly earnings breakdown.
+   - Admin commission balance tracking (e.g., 10% platform fee calculation per completed job).
+
+#### C. ADMIN CONTROL PANEL
+1. **Technician Verification Hub:**
+   - Table of pending applicants with preview of National IDs and specialties.
+   - Actions: `Approve`, `Reject`, `Suspend`.
+2. **Operations & Live Job Monitor:** Real-time view of all running jobs with manual override/reassign capabilities.
+3. **Category & Pricing Manager:** Full CRUD for service categories, icons, and base inspection fees.
+4. **Financial Ledger & Commissions:** Platform revenue overview, commission tracking from cash payments, and withdrawal records.
+
+---
+
+### 3. DATABASE SCHEMA (RELATIONAL / PRISMA OR FIRESTORE DESIGN)
+
+```prisma
+enum Role {
+  CLIENT
+  TRADESMAN
+  ADMIN
+}
+
+enum JobStatus {
+  PENDING
+  ACCEPTED
+  ON_THE_WAY
+  IN_PROGRESS
+  AWAITING_PAYMENT
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id               String            @id @default(uuid())
+  name             String
+  phone            String            @unique
+  email            String?           @unique
+  passwordHash     String
+  role             Role              @default(CLIENT)
+  avatar           String?
+  city             String            @default("جرجا")
+  createdAt        DateTime          @default(now())
+  
+  tradesmanProfile TradesmanProfile?
+  clientOrders     Order[]           @relation("ClientOrders")
+  assignedOrders   Order[]           @relation("TradesmanOrders")
+  reviewsGiven     Review[]          @relation("ClientReviews")
+  reviewsReceived  Review[]          @relation("TradesmanReviews")
+}
+
+model TradesmanProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id])
+  category        String   // سباكة، كهرباء، etc.
+  nationalId      String
+  isApproved      Boolean  @default(false)
+  isAvailable     Boolean  @default(false)
+  ratingAvg       Float    @default(5.0)
+  totalJobs       Int      @default(0)
+  commissionDue   Float    @default(0.0)
+}
+
+model Order {
+  id             String    @id @default(uuid())
+  clientId       String
+  client         User      @relation("ClientOrders", fields: [clientId], references: [id])
+  tradesmanId    String?
+  tradesman      User?     @relation("TradesmanOrders", fields: [tradesmanId], references: [id])
+  category       String
+  description    String
+  address        String
+  scheduledFor   DateTime?
+  status         JobStatus @default(PENDING)
+  laborCost      Float     @default(0.0)
+  partsCost      Float     @default(0.0)
+  totalCost      Float     @default(0.0)
+  mediaUrls      String[]
+  createdAt      DateTime  @default(now())
+  review         Review?
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id])
+  clientId    String
+  client      User     @relation("ClientReviews", fields: [clientId], references: [id])
+  tradesmanId String
+  tradesman   User     @relation("TradesmanReviews", fields: [tradesmanId], references: [id])
+  rating      Int
+  comment     String?
+  createdAt   DateTime @default(now())
+}
